@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ポップオセロ 🎮</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-purple: #a78bfa;
+            --primary-pink: #f472b6;
+            --primary-yellow: #fbbf24;
+            --primary-cyan: #22d3ee;
+            --bg-gradient-1: #fef3c7;
+            --bg-gradient-2: #ddd6fe;
+            --board-bg: #ffffff;
+            --shadow-color: rgba(167, 139, 250, 0.3);
+            --text-dark: #1e293b;
+            --black-stone: #1e293b;
+            --white-stone: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-1) 0%, var(--bg-gradient-2) 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            max-width: 600px;
+            width: 100%;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .title {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-pink) 50%, var(--primary-yellow) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            animation: titlePulse 3s ease-in-out infinite;
+        }
+
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .subtitle {
+            color: var(--text-dark);
+            font-size: 1.2rem;
+            opacity: 0.8;
+        }
+
+        .info-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px var(--shadow-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .score-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .stone-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .stone-icon.black {
+            background: var(--black-stone);
+            color: white;
+        }
+
+        .stone-icon.white {
+            background: var(--white-stone);
+            color: var(--black-stone);
+            border: 3px solid var(--black-stone);
+        }
+
+        .stone-icon.active {
+            transform: scale(1.2);
+            animation: bounce 0.5s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1.2); }
+            50% { transform: scale(1.4); }
+        }
+
+        .turn-indicator {
+            font-size: 1rem;
+            color: var(--text-dark);
+            font-weight: 600;
+            padding: 8px 15px;
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-purple));
+            border-radius: 15px;
+            color: white;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .board-container {
+            background: white;
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 15px 40px var(--shadow-color);
+            margin-bottom: 20px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+            background: linear-gradient(135deg, var(--primary-purple), var(--primary-pink));
+            padding: 10px;
+            border-radius: 15px;
+            aspect-ratio: 1;
+        }
+
+        .cell {
+            background: var(--board-bg);
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cell:hover {
+            background: rgba(167, 139, 250, 0.1);
+            transform: scale(0.95);
+        }
+
+        .cell.valid-move {
+            background: rgba(34, 211, 238, 0.2);
+            cursor: pointer;
+            animation: validMovePulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes validMovePulse {
+            0%, 100% { box-shadow: inset 0 0 0 2px var(--primary-cyan); }
+            50% { box-shadow: inset 0 0 0 4px var(--primary-cyan); }
+        }
+
+        .cell.valid-move::after {
+            content: '✨';
+            position: absolute;
+            font-size: 1.2rem;
+            opacity: 0.6;
+            animation: sparkle 1s ease-in-out infinite;
+        }
+
+        @keyframes sparkle {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); }
+        }
+
+        .stone {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            animation: placeStone 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            position: relative;
+        }
+
+        @keyframes placeStone {
+            0% {
+                transform: scale(0) rotate(0deg);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1) rotate(360deg);
+                opacity: 1;
+            }
+        }
+
+        .stone.black {
+            background: radial-gradient(circle at 30% 30%, #475569, var(--black-stone));
+        }
+
+        .stone.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff, #e2e8f0);
+            border: 2px solid var(--black-stone);
+        }
+
+        .stone.flipping {
+            animation: flip 0.6s ease-in-out;
+        }
+
+        @keyframes flip {
+            0% { transform: rotateY(0deg); }
+            50% { transform: rotateY(90deg); }
+            100% { transform: rotateY(180deg); }
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            font-family: 'Fredoka', sans-serif;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-purple), var(--primary-pink));
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--primary-cyan), var(--primary-yellow));
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stats {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 30px var(--shadow-color);
+            text-align: center;
+        }
+
+        .stats h3 {
+            color: var(--text-dark);
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .stat-item {
+            padding: 15px;
+            border-radius: 15px;
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.1), rgba(244, 114, 182, 0.1));
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-dark);
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary-purple);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 25px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-content h2 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, var(--primary-purple), var(--primary-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .modal-content p {
+            font-size: 1.3rem;
+            color: var(--text-dark);
+            margin-bottom: 25px;
+        }
+
+        .winner-emoji {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            animation: rotate 1s ease-in-out infinite;
+        }
+
+        @keyframes rotate {
+            0%, 100% { transform: rotate(-10deg); }
+            50% { transform: rotate(10deg); }
+        }
+
+        /* レスポンシブ対応 */
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2rem;
+            }
+
+            .subtitle {
+                font-size: 1rem;
+            }
+
+            .info-panel {
+                justify-content: center;
+            }
+
+            .board {
+                gap: 4px;
+                padding: 8px;
+            }
+
+            .cell {
+                border-radius: 8px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+
+            .title {
+                font-size: 1.5rem;
+            }
+
+            .board {
+                gap: 3px;
+                padding: 6px;
+            }
+
+            .info-panel {
+                padding: 15px;
+            }
+
+            .stone-icon {
+                width: 30px;
+                height: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1 class="title">🎮 ポップオセロ 🎮</h1>
+            <p class="subtitle">楽しく遊ぼう！</p>
+        </div>
+
+        <div class="info-panel">
+            <div class="score-item">
+                <div class="stone-icon black" id="blackIcon">⚫</div>
+                <span id="blackScore">2</span>
+            </div>
+            <div class="turn-indicator" id="turnIndicator">あなたのターン</div>
+            <div class="score-item">
+                <div class="stone-icon white" id="whiteIcon">⚪</div>
+                <span id="whiteScore">2</span>
+            </div>
+        </div>
+
+        <div class="board-container">
+            <div class="board" id="board"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-secondary" id="continueBtn">続きから遊ぶ 🎯</button>
+            <button class="btn btn-primary" id="resetBtn">新しいゲーム 🔄</button>
+        </div>
+
+        <div class="stats">
+            <h3>🏆 戦績 🏆</h3>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">勝ち</div>
+                    <div class="stat-value" id="winsCount">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">負け</div>
+                    <div class="stat-value" id="lossesCount">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">引き分け</div>
+                    <div class="stat-value" id="drawsCount">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">総ゲーム数</div>
+                    <div class="stat-value" id="totalGames">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="gameOverModal">
+        <div class="modal-content">
+            <div class="winner-emoji" id="winnerEmoji">🎉</div>
+            <h2 id="gameOverTitle">ゲーム終了！</h2>
+            <p id="gameOverMessage"></p>
+            <button class="btn btn-primary" id="newGameBtn">もう一度遊ぶ 🎮</button>
+        </div>
+    </div>
+
+    <script>
+        // ゲーム状態
+        const EMPTY = 0;
+        const BLACK = 1;
+        const WHITE = 2;
+        const BOARD_SIZE = 8;
+
+        let board = [];
+        let currentPlayer = BLACK;
+        let playerColor = BLACK;
+        let aiColor = WHITE;
+        let gameOver = false;
+        let isAiThinking = false;
+
+        // 統計
+        let stats = {
+            wins: 0,
+            losses: 0,
+            draws: 0
+        };
+
+        // 方向ベクトル
+        const directions = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+
+        // 初期化
+        function initGame(loadSaved = false) {
+            if (loadSaved) {
+                const savedGame = loadGame();
+                if (savedGame) {
+                    board = savedGame.board;
+                    currentPlayer = savedGame.currentPlayer;
+                    playerColor = savedGame.playerColor;
+                    aiColor = savedGame.aiColor;
+                    gameOver = false;
+                    renderBoard();
+                    updateScore();
+                    updateTurnIndicator();
+                    return;
+                }
+            }
+
+            // ランダムで先攻・後攻を決定
+            const playerGoesFirst = Math.random() < 0.5;
+            playerColor = playerGoesFirst ? BLACK : WHITE;
+            aiColor = playerGoesFirst ? WHITE : BLACK;
+            currentPlayer = BLACK; // 黒が常に先攻
+
+            board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+            
+            // 初期配置
+            board[3][3] = WHITE;
+            board[3][4] = BLACK;
+            board[4][3] = BLACK;
+            board[4][4] = WHITE;
+
+            gameOver = false;
+            renderBoard();
+            updateScore();
+            updateTurnIndicator();
+
+            // AIが先攻の場合、AIに手を打たせる
+            if (currentPlayer === aiColor) {
+                setTimeout(() => aiMove(), 800);
+            }
+        }
+
+        // ボードをレンダリング
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+
+                    if (board[row][col] !== EMPTY) {
+                        const stone = document.createElement('div');
+                        stone.className = `stone ${board[row][col] === BLACK ? 'black' : 'white'}`;
+                        cell.appendChild(stone);
+                    }
+
+                    // 有効な手をハイライト
+                    if (currentPlayer === playerColor && !gameOver && isValidMove(row, col, currentPlayer)) {
+                        cell.classList.add('valid-move');
+                    }
+
+                    cell.addEventListener('click', () => handleCellClick(row, col));
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        // セルクリックハンドラー
+        function handleCellClick(row, col) {
+            if (gameOver || currentPlayer !== playerColor || isAiThinking) return;
+            if (!isValidMove(row, col, currentPlayer)) return;
+
+            makeMove(row, col, currentPlayer);
+            saveGame();
+            
+            if (!gameOver) {
+                currentPlayer = aiColor;
+                updateTurnIndicator();
+                setTimeout(() => aiMove(), 800);
+            }
+        }
+
+        // 手を打つ
+        function makeMove(row, col, player) {
+            board[row][col] = player;
+            
+            const flipped = [];
+            for (const [dr, dc] of directions) {
+                const toFlip = getFlippedStones(row, col, dr, dc, player);
+                flipped.push(...toFlip);
+            }
+
+            // 石をひっくり返す（アニメーション付き）
+            flipped.forEach(([r, c]) => {
+                setTimeout(() => {
+                    board[r][c] = player;
+                    const cell = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                    const stone = cell.querySelector('.stone');
+                    if (stone) {
+                        stone.classList.add('flipping');
+                        setTimeout(() => {
+                            renderBoard();
+                        }, 300);
+                    }
+                }, 100);
+            });
+
+            setTimeout(() => {
+                renderBoard();
+                updateScore();
+                checkGameOver();
+            }, 400);
+        }
+
+        // 有効な手かチェック
+        function isValidMove(row, col, player) {
+            if (board[row][col] !== EMPTY) return false;
+
+            for (const [dr, dc] of directions) {
+                if (getFlippedStones(row, col, dr, dc, player).length > 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ひっくり返せる石を取得
+        function getFlippedStones(row, col, dr, dc, player) {
+            const flipped = [];
+            let r = row + dr;
+            let c = col + dc;
+
+            while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                if (board[r][c] === EMPTY) break;
+                if (board[r][c] === player) {
+                    return flipped.length > 0 ? flipped : [];
+                }
+                flipped.push([r, c]);
+                r += dr;
+                c += dc;
+            }
+            return [];
+        }
+
+        // 有効な手のリストを取得
+        function getValidMoves(player) {
+            const moves = [];
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (isValidMove(row, col, player)) {
+                        moves.push([row, col]);
+                    }
+                }
+            }
+            return moves;
+        }
+
+        // AI（弱め）の手
+        function aiMove() {
+            if (gameOver) return;
+            isAiThinking = true;
+
+            const validMoves = getValidMoves(aiColor);
+            
+            if (validMoves.length === 0) {
+                // AIがパスする
+                currentPlayer = playerColor;
+                isAiThinking = false;
+                updateTurnIndicator();
+                
+                // プレイヤーも打てない場合はゲーム終了
+                if (getValidMoves(playerColor).length === 0) {
+                    checkGameOver();
+                }
+                return;
+            }
+
+            // 弱いAI: ランダムに選択（30%の確率）または少し良い手を選ぶ
+            let move;
+            if (Math.random() < 0.3) {
+                // 完全ランダム
+                move = validMoves[Math.floor(Math.random() * validMoves.length)];
+            } else {
+                // 取れる石が多い手を選ぶ（弱めの戦略）
+                move = validMoves.reduce((best, current) => {
+                    const currentFlips = countFlips(current[0], current[1], aiColor);
+                    const bestFlips = countFlips(best[0], best[1], aiColor);
+                    return currentFlips > bestFlips ? current : best;
+                });
+            }
+
+            makeMove(move[0], move[1], aiColor);
+            saveGame();
+
+            if (!gameOver) {
+                currentPlayer = playerColor;
+                isAiThinking = false;
+                updateTurnIndicator();
+
+                // プレイヤーが打てない場合はAIが続けて打つ
+                if (getValidMoves(playerColor).length === 0) {
+                    setTimeout(() => aiMove(), 800);
+                }
+            }
+        }
+
+        // ひっくり返せる石の数をカウント
+        function countFlips(row, col, player) {
+            let count = 0;
+            for (const [dr, dc] of directions) {
+                count += getFlippedStones(row, col, dr, dc, player).length;
+            }
+            return count;
+        }
+
+        // スコアを更新
+        function updateScore() {
+            let blackCount = 0;
+            let whiteCount = 0;
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === BLACK) blackCount++;
+                    if (board[row][col] === WHITE) whiteCount++;
+                }
+            }
+
+            document.getElementById('blackScore').textContent = blackCount;
+            document.getElementById('whiteScore').textContent = whiteCount;
+        }
+
+        // ターン表示を更新
+        function updateTurnIndicator() {
+            const indicator = document.getElementById('turnIndicator');
+            const blackIcon = document.getElementById('blackIcon');
+            const whiteIcon = document.getElementById('whiteIcon');
+
+            blackIcon.classList.remove('active');
+            whiteIcon.classList.remove('active');
+
+            if (currentPlayer === playerColor) {
+                indicator.textContent = 'あなたのターン';
+                if (playerColor === BLACK) {
+                    blackIcon.classList.add('active');
+                } else {
+                    whiteIcon.classList.add('active');
+                }
+            } else {
+                indicator.textContent = 'AIのターン...';
+                if (aiColor === BLACK) {
+                    blackIcon.classList.add('active');
+                } else {
+                    whiteIcon.classList.add('active');
+                }
+            }
+        }
+
+        // ゲーム終了チェック
+        function checkGameOver() {
+            const playerMoves = getValidMoves(playerColor);
+            const aiMoves = getValidMoves(aiColor);
+
+            if (playerMoves.length === 0 && aiMoves.length === 0) {
+                gameOver = true;
+                showGameOverModal();
+            }
+        }
+
+        // ゲーム終了モーダルを表示
+        function showGameOverModal() {
+            const modal = document.getElementById('gameOverModal');
+            const emoji = document.getElementById('winnerEmoji');
+            const title = document.getElementById('gameOverTitle');
+            const message = document.getElementById('gameOverMessage');
+
+            let blackCount = 0;
+            let whiteCount = 0;
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === BLACK) blackCount++;
+                    if (board[row][col] === WHITE) whiteCount++;
+                }
+            }
+
+            const playerScore = playerColor === BLACK ? blackCount : whiteCount;
+            const aiScore = aiColor === BLACK ? blackCount : whiteCount;
+
+            if (playerScore > aiScore) {
+                emoji.textContent = '🎉';
+                title.textContent = 'あなたの勝ち！';
+                message.textContent = `${playerScore} - ${aiScore} で勝利！`;
+                stats.wins++;
+            } else if (playerScore < aiScore) {
+                emoji.textContent = '😢';
+                title.textContent = 'AIの勝ち...';
+                message.textContent = `${playerScore} - ${aiScore} で負け...`;
+                stats.losses++;
+            } else {
+                emoji.textContent = '🤝';
+                title.textContent = '引き分け！';
+                message.textContent = `${playerScore} - ${aiScore} で引き分け！`;
+                stats.draws++;
+            }
+
+            saveStats();
+            updateStatsDisplay();
+            modal.classList.add('show');
+            clearSavedGame();
+        }
+
+        // 統計を更新
+        function updateStatsDisplay() {
+            document.getElementById('winsCount').textContent = stats.wins;
+            document.getElementById('lossesCount').textContent = stats.losses;
+            document.getElementById('drawsCount').textContent = stats.draws;
+            document.getElementById('totalGames').textContent = stats.wins + stats.losses + stats.draws;
+        }
+
+        // ローカルストレージに保存
+        function saveGame() {
+            const gameState = {
+                board,
+                currentPlayer,
+                playerColor,
+                aiColor
+            };
+            localStorage.setItem('othelloGame', JSON.stringify(gameState));
+        }
+
+        function loadGame() {
+            const saved = localStorage.getItem('othelloGame');
+            return saved ? JSON.parse(saved) : null;
+        }
+
+        function clearSavedGame() {
+            localStorage.removeItem('othelloGame');
+        }
+
+        function saveStats() {
+            localStorage.setItem('othelloStats', JSON.stringify(stats));
+        }
+
+        function loadStats() {
+            const saved = localStorage.getItem('othelloStats');
+            if (saved) {
+                stats = JSON.parse(saved);
+                updateStatsDisplay();
+            }
+        }
+
+        // イベントリスナー
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            clearSavedGame();
+            initGame();
+        });
+
+        document.getElementById('continueBtn').addEventListener('click', () => {
+            initGame(true);
+        });
+
+        document.getElementById('newGameBtn').addEventListener('click', () => {
+            document.getElementById('gameOverModal').classList.remove('show');
+            initGame();
+        });
+
+        // ゲーム開始
+        loadStats();
+        
+        // 保存されたゲームがあるかチェック
+        const savedGame = loadGame();
+        if (savedGame) {
+            // 保存されたゲームがある場合は読み込む
+            initGame(true);
+        } else {
+            // なければ新しいゲームを開始
+            initGame();
+        }
+    </script>
+</body>
+</html>
